@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ClipForge AI — Long Video Clip Finder</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Studio Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="6" cy="6" r="3"></circle>
+            <circle cx="6" cy="18" r="3"></circle>
+            <line x1="20" y1="4" x2="8.12" y2="15.88"></line>
+            <line x1="14.47" y1="14.48" x2="20" y2="20"></line>
+            <line x1="8.12" y1="8.12" x2="12" y2="12"></line>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <span class="brand-name">ClipForge <span class="accent-text">AI</span></span>
+          <input id="projectTitleInput" class="project-title-input" type="text" value="Untitled Video Project" aria-label="Project title" />
+        </div>
+      </div>
+
+      <div class="topbar-status" id="capabilityBadges">
+        <span class="status-pill" id="badgeEngine" title="Active clip-finding engine">Local AI Ready</span>
+        <span class="status-pill muted" id="badgeFfmpeg" title="FFmpeg detection status">FFmpeg: Checking…</span>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn ghost" id="btnLoadVideo" title="Open a local long video">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Load Media
+        </button>
+        <button class="btn ghost" id="btnProjects">Projects</button>
+        <button class="btn ghost" id="btnSaveProject">Save</button>
+        <button class="btn secondary" id="btnOpenExportPack">Export Pack</button>
+        <button class="btn icon-btn ghost" id="btnSettings" title="AI & FFmpeg Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Hidden File Inputs -->
+    <input type="file" id="videoFileInput" accept="video/*,audio/*" hidden />
+    <input type="file" id="transcriptFileInput" accept=".srt,.vtt,.txt,.json,.csv" hidden />
+
+    <!-- Main Studio Workspace -->
+    <main class="workspace">
+      <!-- Left Column: Stage + Timeline + Transcript -->
+      <section class="stage-column">
+        <!-- Video / Demo Stage -->
+        <div class="player-shell" id="dropzone">
+          <!-- Empty Onboarding Overlay -->
+          <div class="empty-stage" id="emptyStage">
+            <div class="empty-card">
+              <div class="empty-icon">
+                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9"/></svg>
+              </div>
+              <h1>Find viral clips inside hours of video</h1>
+              <p>Drop a long video (MP4, MOV, WebM, MKV) or load a transcript (SRT, VTT, YouTube paste). Works instantaneously offline with the built-in AI scorer — or plug in Gemini / OpenAI / Groq for deeper semantic &amp; multimodal discovery.</p>
+              <div class="empty-cta-row">
+                <button class="btn primary lg" id="btnPickVideoEmpty">Select Video / Audio</button>
+                <button class="btn secondary lg" id="btnPickTranscriptEmpty">Upload Transcript</button>
+                <button class="btn ghost lg" id="btnLoadDemo">Try 92-min Podcast Demo</button>
+              </div>
+              <div class="empty-hint">
+                Long videos stream locally from disk with zero upload lag. Shortcuts: <kbd>Space</kbd> Play · <kbd>I</kbd>/<kbd>O</kbd> Set In/Out · <kbd>[</kbd>/<kbd>]</kbd> Prev/Next Clip
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Viewport -->
+          <div class="viewport-wrap hidden" id="viewportWrap">
+            <div class="aspect-frame ratio-16-9" id="aspectFrame">
+              <video id="videoEl" playsinline preload="metadata"></video>
+              <canvas id="demoCanvas" width="1280" height="720" class="hidden"></canvas>
+              <div class="caption-overlay" id="captionOverlay"></div>
+              <div class="clip-pill-overlay hidden" id="activeClipPill"></div>
+              <div class="recording-indicator hidden" id="recordingIndicator">
+                <span class="rec-dot"></span> Recording clip… <span id="recProgress">0%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Transport Controls -->
+          <div class="transport-bar hidden" id="transportBar">
+            <div class="transport-left">
+              <button class="btn icon-btn ghost" id="btnPrevClip" title="Previous clip ([)">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+              </button>
+              <button class="btn icon-btn ghost" id="btnSkipBack" title="Back 5s (J)">-5s</button>
+              <button class="btn icon-btn primary round" id="btnPlayPause" title="Play / Pause (Space)">
+                <svg id="playIcon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                <svg id="pauseIcon" class="hidden" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+              </button>
+              <button class="btn icon-btn ghost" id="btnSkipFwd" title="Forward 5s (L)">+5s</button>
+              <button class="btn icon-btn ghost" id="btnNextClip" title="Next clip (])">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+              </button>
+              <span class="timecode mono" id="timecodeReadout">00:00 / 00:00</span>
+            </div>
+
+            <div class="transport-right">
+              <div class="segmented" id="aspectToggle" title="Preview framing">
+                <button data-ratio="16-9" class="active">16:9</button>
+                <button data-ratio="9-16">9:16</button>
+                <button data-ratio="1-1">1:1</button>
+              </div>
+              <label class="crop-slider-wrap hidden" id="cropSliderWrap" title="Horizontal crop position for 9:16 / 1:1">
+                <span>Pan</span>
+                <input type="range" id="cropPanSlider" min="0" max="100" value="50" />
+              </label>
+              <button class="btn ghost sm toggle-btn active" id="btnCaptionsToggle" title="Toggle live captions">CC</button>
+              <button class="btn ghost sm toggle-btn active" id="btnLoopClip" title="Loop selected clip">Loop</button>
+              <select id="speedSelect" class="mini-select" title="Playback speed">
+                <option value="0.75">0.75x</option>
+                <option value="1" selected>1x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2x</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Multi-Track Timeline -->
+        <div class="timeline-card hidden" id="timelineCard">
+          <div class="timeline-header">
+            <div class="timeline-meta">
+              <span class="section-label">Timeline &amp; Virality Heatmap</span>
+              <span class="muted small" id="timelineStats">0 clips found</span>
+            </div>
+            <div class="timeline-tools">
+              <button class="btn ghost xs" id="btnSetIn" title="Set clip start to playhead (I)">Set In</button>
+              <button class="btn ghost xs" id="btnSetOut" title="Set clip end to playhead (O)">Set Out</button>
+              <div class="segmented" id="zoomToggle">
+                <button data-zoom="1" class="active">Fit</button>
+                <button data-zoom="2">2x</button>
+                <button data-zoom="5">5x</button>
+                <button data-zoom="10">10x</button>
+              </div>
+            </div>
+          </div>
+          <div class="timeline-scroll" id="timelineScroll">
+            <div class="timeline-track" id="timelineTrack">
+              <div class="timeline-ruler" id="timelineRuler"></div>
+              <canvas id="heatmapCanvas" class="heatmap-canvas"></canvas>
+              <div class="clips-lane" id="clipsLane"></div>
+              <div class="playhead" id="playhead"><div class="playhead-knob"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Transcript Panel -->
+        <div class="transcript-card">
+          <div class="transcript-header">
+            <div class="transcript-title-row">
+              <span class="section-label">Transcript</span>
+              <span class="count-chip" id="transcriptCount">0 lines</span>
+            </div>
+            <div class="transcript-actions">
+              <input id="transcriptSearch" class="search-input" type="search" placeholder="Search spoken words…" />
+              <button class="btn ghost xs" id="btnUploadTranscript">Import SRT/VTT/TXT</button>
+              <button class="btn ghost xs" id="btnPasteTranscript">Paste</button>
+              <button class="btn ghost xs hidden" id="btnTranscribeWhisper">AI Transcribe</button>
+            </div>
+          </div>
+          <div class="transcript-list" id="transcriptList">
+            <div class="transcript-empty">
+              No transcript loaded yet. Import an <code>.srt</code>, <code>.vtt</code>, <code>.txt</code>, paste a YouTube transcript, or transcribe audio via Whisper / Gemini in the <strong>Find</strong> panel.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Inspector Tabs -->
+      <aside class="inspector-column">
+        <div class="inspector-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="find" role="tab">Find Clips</button>
+          <button class="tab-btn" data-tab="clips" role="tab">
+            Clips <span class="tab-badge" id="clipsTabCount">0</span>
+          </button>
+          <button class="tab-btn" data-tab="editor" role="tab">Editor</button>
+        </div>
+
+        <!-- Tab 1: AI Clip Finder Controls -->
+        <div class="tab-panel active" id="panel-find">
+          <div class="form-group">
+            <label for="providerSelect">AI Engine</label>
+            <select id="providerSelect">
+              <option value="local">Smart Local AI (No API Key · Instant)</option>
+              <option value="gemini">Google Gemini AI (Best quality · Key required)</option>
+              <option value="openai">OpenAI / Groq / OpenRouter / Ollama</option>
+            </select>
+            <p class="field-hint" id="providerHint">Scores hooks, value, emotion, pacing, audio peaks &amp; topic matches completely offline.</p>
+          </div>
+
+          <div class="form-group">
+            <label for="styleSelect">Clip Style Preset</label>
+            <select id="styleSelect">
+              <option value="viral">Viral Hooks (Shorts / Reels / TikTok)</option>
+              <option value="educational">Educational / Frameworks</option>
+              <option value="podcast">Podcast Gold &amp; Quotes</option>
+              <option value="storytelling">Storytelling &amp; Turning Points</option>
+              <option value="debate">Hot Takes &amp; Debate</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Target Clip Length</label>
+            <div class="preset-chips" id="durationPresets">
+              <button type="button" data-min="15" data-max="45">15–45s</button>
+              <button type="button" data-min="25" data-max="75" class="active">25–75s</button>
+              <button type="button" data-min="45" data-max="110">45–110s</button>
+              <button type="button" data-min="90" data-max="180">90–180s</option>
+            </div>
+            <div class="dual-input">
+              <div>
+                <span class="mini-label">Min (s)</span>
+                <input id="minDurationInput" type="number" min="10" max="300" value="25" />
+              </div>
+              <div>
+                <span class="mini-label">Max (s)</span>
+                <input id="maxDurationInput" type="number" min="15" max="600" value="75" />
+              </div>
+              <div>
+                <span class="mini-label">Max Clips</span>
+                <input id="maxClipsInput" type="number" min="1" max="40" value="10" />
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="topicInput">Focus Topic / Keywords <span class="muted">(optional)</span></label>
+            <input id="topicInput" type="text" placeholder="e.g., pricing, AI workflow, burnout" />
+          </div>
+
+          <div class="form-group" id="customPromptGroup">
+            <label for="customPromptInput">Custom AI Direction <span class="muted">(LLM engines)</span></label>
+            <textarea id="customPromptInput" rows="2" placeholder="e.g., Prioritize funny banter and moments with concrete dollar numbers."></textarea>
+          </div>
+
+          <div class="signal-box">
+            <div class="signal-head">
+              <span class="section-label">Media Signal Boosters</span>
+              <span class="muted xs">Optional</span>
+            </div>
+            <p class="field-hint">Scan your loaded video locally to boost clips with loud reactions, laughter spikes, or dynamic camera cuts.</p>
+            <div class="signal-actions">
+              <button class="btn secondary sm" id="btnScanAudio" disabled>Scan Audio Peaks</button>
+              <button class="btn secondary sm" id="btnAnalyzeGeminiVideo" disabled>Gemini Watch Video</button>
+            </div>
+            <div class="signal-status" id="signalStatus"></div>
+          </div>
+
+          <button class="btn primary lg full-width" id="btnFindClips">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>
+            Find Best Clips
+          </button>
+          <div class="progress-banner hidden" id="findProgress">
+            <div class="spinner"></div>
+            <span id="findProgressText">Analyzing video transcript…</span>
+          </div>
+        </div>
+
+        <!-- Tab 2: Found Clips List -->
+        <div class="tab-panel" id="panel-clips">
+          <div class="clips-toolbar">
+            <select id="clipFilterSelect" class="mini-select">
+              <option value="all">All clips</option>
+              <option value="starred">Starred</option>
+              <option value="approved">Approved</option>
+              <option value="high">Score 80+</option>
+            </select>
+            <select id="clipSortSelect" class="mini-select">
+              <option value="score">Best score</option>
+              <option value="time">Timeline order</option>
+              <option value="duration">Shortest first</option>
+            </select>
+            <button class="btn ghost xs" id="btnAddManualClip" title="Create a clip from current playhead">+ Clip</button>
+          </div>
+          <div class="clips-list" id="clipsList">
+            <div class="clips-empty">
+              Click <strong>Find Best Clips</strong> in the Find tab (or load the 92-min demo) to generate ranked highlight clips.
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Selected Clip Editor -->
+        <div class="tab-panel" id="panel-editor">
+          <div id="editorEmpty" class="clips-empty">
+            Select any clip card or timeline block to fine-tune boundaries, inspect the viral breakdown, copy social captions, or export the clip.
+          </div>
+          <div id="editorContent" class="hidden">
+            <div class="editor-head">
+              <span class="score-badge lg" id="edScore">90</span>
+              <div class="editor-head-copy">
+                <input id="edTitle" class="editor-title-input" type="text" />
+                <div class="editor-tags">
+                  <span class="tag" id="edCategory">Viral Hook</span>
+                  <span class="muted mono small" id="edDurationLabel">45s</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="editor-status-row">
+              <button class="btn ghost sm" id="btnEdStar">★ Star</button>
+              <button class="btn ghost sm" id="btnEdApprove">✓ Approve</button>
+              <button class="btn ghost sm danger-text" id="btnEdDelete">Delete</button>
+            </div>
+
+            <div class="trim-box">
+              <span class="section-label">Trim Boundaries</span>
+              <div class="trim-grid">
+                <div class="trim-col">
+                  <span class="mini-label">Start</span>
+                  <input id="edStartInput" class="mono" type="text" />
+                  <div class="nudge-row">
+                    <button class="btn ghost xs" data-nudge="start:-1">-1s</button>
+                    <button class="btn ghost xs" data-nudge="start:1">+1s</button>
+                    <button class="btn ghost xs" id="btnEdStartNow">Now</button>
+                  </div>
+                </div>
+                <div class="trim-col">
+                  <span class="mini-label">End</span>
+                  <input id="edEndInput" class="mono" type="text" />
+                  <div class="nudge-row">
+                    <button class="btn ghost xs" data-nudge="end:-1">-1s</button>
+                    <button class="btn ghost xs" data-nudge="end:1">+1s</button>
+                    <button class="btn ghost xs" id="btnEdEndNow">Now</button>
+                  </div>
+                </div>
+              </div>
+              <button class="btn secondary xs full-width" id="btnSnapSentence">Snap to Clean Sentence Boundaries</button>
+            </div>
+
+            <div class="breakdown-box">
+              <span class="section-label">Viral Score Breakdown</span>
+              <div id="breakdownBars"></div>
+              <p class="reason-text" id="edReason"></p>
+            </div>
+
+            <div class="social-box">
+              <div class="row-between">
+                <span class="section-label">Hook &amp; Social Caption</span>
+                <button class="btn ghost xs" id="btnCopyCaption">Copy</button>
+              </div>
+              <textarea id="edCaption" rows="4"></textarea>
+              <div class="hashtags-row" id="edHashtags"></div>
+            </div>
+
+            <div class="export-box">
+              <span class="section-label">Export This Clip</span>
+              <div class="export-grid">
+                <button class="btn primary sm" id="btnRecordClip">Record Clip (.webm)</button>
+                <button class="btn secondary sm" id="btnDownloadClipSrt">Clip Captions (.srt)</button>
+                <button class="btn secondary sm" id="btnCopyFfmpegCmd">Copy FFmpeg Cmd</button>
+                <button class="btn secondary sm hidden" id="btnFfmpegCutClip">FFmpeg Cut (.mp4)</button>
+              </div>
+              <p class="field-hint">Tip: Switch aspect toggle to <strong>9:16</strong> before clicking Record Clip to export a vertical Short/Reel with burned-in captions!</p>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Modal: Paste Transcript -->
+  <div class="modal-backdrop hidden" id="pasteModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Paste Transcript</h2>
+        <button class="btn icon-btn ghost" data-close="pasteModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="field-hint">Paste an <code>.srt</code>, <code>.vtt</code>, YouTube transcript (<code>0:00 text</code> or alternating timestamp lines), JSON segments, or plain text.</p>
+        <textarea id="pasteTranscriptTextarea" rows="12" placeholder="0:00 Welcome back to the show...&#10;0:18 Here is the secret nobody tells you..."></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn ghost" data-close="pasteModal">Cancel</button>
+        <button class="btn primary" id="btnApplyPastedTranscript">Load Transcript</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Settings -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>AI &amp; Export Settings</h2>
+        <button class="btn icon-btn ghost" data-close="settingsModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="field-hint">Keys entered here stay in your browser's local storage and are only sent to the provider you choose when analyzing. You can also place them in <code>.env</code> on the server.</p>
+        <div class="form-group">
+          <label for="setGeminiKey">Google Gemini API Key</label>
+          <input id="setGeminiKey" type="password" placeholder="AIza..." />
+        </div>
+        <div class="form-group">
+          <label for="setGeminiModel">Gemini Model</label>
+          <input id="setGeminiModel" type="text" placeholder="gemini-2.5-flash" value="gemini-2.5-flash" />
+        </div>
+        <hr class="divider" />
+        <div class="form-group">
+          <label for="setOpenaiBaseUrl">OpenAI-Compatible Base URL</label>
+          <input id="setOpenaiBaseUrl" type="text" placeholder="https://api.openai.com/v1" value="https://api.openai.com/v1" />
+          <p class="field-hint">Works with OpenAI, Groq (<code>https://api.groq.com/openai/v1</code>), OpenRouter, or local Ollama (<code>http://localhost:11434/v1</code>).</p>
+        </div>
+        <div class="dual-input two-col">
+          <div class="form-group">
+            <label for="setOpenaiKey">OpenAI / Groq API Key</label>
+            <input id="setOpenaiKey" type="password" placeholder="sk-... or gsk_..." />
+          </div>
+          <div class="form-group">
+            <label for="setOpenaiModel">Model Name</label>
+            <input id="setOpenaiModel" type="text" placeholder="gpt-4o-mini" value="gpt-4o-mini" />
+          </div>
+        </div>
+        <hr class="divider" />
+        <div class="form-group">
+          <label for="setFfmpegPath">Custom FFmpeg Path <span class="muted">(optional)</span></label>
+          <input id="setFfmpegPath" type="text" placeholder="C:\tools\ffmpeg\bin\ffmpeg.exe" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn ghost" data-close="settingsModal">Close</button>
+        <button class="btn primary" id="btnSaveSettings">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Export Pack -->
+  <div class="modal-backdrop hidden" id="exportModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Export Clip Pack</h2>
+        <button class="btn icon-btn ghost" data-close="exportModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="dual-input two-col">
+          <div class="form-group">
+            <label for="exportScopeSelect">Which Clips</label>
+            <select id="exportScopeSelect">
+              <option value="all">All clips (except discarded)</option>
+              <option value="approved">Approved only</option>
+              <option value="starred">Starred only</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="exportVideoName">Source Video Filename</label>
+            <input id="exportVideoName" type="text" value="input.mp4" />
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="exportVerticalCheck" />
+          <span>Crop scripts to <strong>9:16 vertical (1080×1920)</strong> for Shorts / Reels / TikTok</span>
+        </label>
+        <div class="export-pack-grid">
+          <button class="export-tile" data-export="ps1">
+            <strong>FFmpeg Script (.ps1)</strong>
+            <span>Windows PowerShell batch cutter</span>
+          </button>
+          <button class="export-tile" data-export="sh">
+            <strong>FFmpeg Script (.sh)</strong>
+            <span>macOS / Linux batch cutter</span>
+          </button>
+          <button class="export-tile" data-export="edl">
+            <strong>Edit List (.edl)</strong>
+            <span>DaVinci Resolve &amp; Premiere Pro</span>
+          </button>
+          <button class="export-tile" data-export="csv">
+            <strong>Spreadsheet (.csv)</strong>
+            <span>Timestamps, scores, hooks &amp; tags</span>
+          </button>
+          <button class="export-tile" data-export="json">
+            <strong>Project Data (.json)</strong>
+            <span>Full structured clip manifest</span>
+          </button>
+          <button class="export-tile" data-export="srt">
+            <strong>Full Captions (.srt)</strong>
+            <span>Complete timestamped transcript</span>
+          </button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn ghost" data-close="exportModal">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Saved Projects -->
+  <div class="modal-backdrop hidden" id="projectsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Saved Projects</h2>
+        <button class="btn icon-btn ghost" data-close="projectsModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="projectsList" class="projects-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn ghost" data-close="projectsModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
